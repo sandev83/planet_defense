@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Planet Defense</string>
+    <string name="hud_initial_stats">Planet 100/100 | Energy 25 | FPS --</string>
+    <string name="hud_stats">Planet %1$d/%2$d | Energy %3$d | Enemies %4$d | FPS %5$.1f</string>
+    <string name="status_deployment">Guardian deployed. Start the incoming wave.</string>
+    <string name="status_wave_active">Wave 1/1 | Defend the planet</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_victory">Victory | Wave cleared</string>
+    <string name="status_defeat">Defeat | The planet was lost</string>
+    <string name="action_start_wave">Start wave</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_restart">Restart</string>
+</resources>
