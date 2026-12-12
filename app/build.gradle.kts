@@ -24,3 +24,17 @@ android {
         jvmTarget = "17"
     }
 }
+
+tasks.register<JavaExec>("runCoreCombatChecks") {
+    dependsOn("compileDebugKotlin", "compileDebugUnitTestKotlin")
+    classpath = files(
+        layout.buildDirectory.dir("tmp/kotlin-classes/debugUnitTest"),
+        layout.buildDirectory.dir("tmp/kotlin-classes/debug"),
+        configurations.getByName("debugUnitTestRuntimeClasspath"),
+    )
+    mainClass.set("com.example.planetdefense.game.model.GameSessionChecks")
+}
+
+tasks.named("check") {
+    dependsOn("runCoreCombatChecks")
+}

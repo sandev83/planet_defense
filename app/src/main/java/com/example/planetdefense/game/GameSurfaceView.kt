@@ -3,9 +3,11 @@ package com.example.planetdefense.game
 import android.content.Context
 import android.opengl.GLSurfaceView
 import android.view.MotionEvent
+import com.example.planetdefense.game.model.CombatHudSnapshot
 
 class GameSurfaceView(context: Context) : GLSurfaceView(context) {
     private val gameRenderer = GameRenderer(context)
+    private var hudListener: ((CombatHudSnapshot) -> Unit)? = null
 
     init {
         setEGLContextClientVersion(2)
@@ -14,6 +16,25 @@ class GameSurfaceView(context: Context) : GLSurfaceView(context) {
         renderMode = RENDERMODE_CONTINUOUSLY
         isFocusable = true
         isFocusableInTouchMode = true
+        gameRenderer.onHudChanged = { snapshot ->
+            post { hudListener?.invoke(snapshot) }
+        }
+    }
+
+    fun setHudListener(listener: (CombatHudSnapshot) -> Unit) {
+        hudListener = listener
+    }
+
+    fun startWave() {
+        queueEvent { gameRenderer.startWave() }
+    }
+
+    fun togglePause() {
+        queueEvent { gameRenderer.togglePause() }
+    }
+
+    fun restartEncounter() {
+        queueEvent { gameRenderer.restart() }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

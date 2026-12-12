@@ -15,7 +15,7 @@ Updated: 2026-12-12
 
 ### Phase 1 — Android and OpenGL foundation
 
-Status: In progress until build and runtime checks are available.
+Status: Implementation present; build and runtime acceptance are still unverified.
 
 Implemented in this onboarding change:
 
@@ -31,6 +31,23 @@ Acceptance still to verify:
 - Launch/render on an Android emulator or device; inspect resize, touch, background/resume, and context restoration.
 - Confirm stable animation/performance on a representative lower/mid-range Android device.
 
+### Phase 2 — Core combat prototype
+
+Status: Implementation present; Gradle/test/device acceptance is blocked on the unavailable Android toolchain.
+
+Implemented in this change:
+
+- Added independent combat definitions and a deterministic `GameSession` with a pre-deployed Guardian, one asteroid wave, timed spawning, targeting, homing projectiles, collision, planet damage, credits/rewards, victory/defeat, pause, and restart.
+- Added reusable enemy and projectile pools, generation checks for stale projectile targets, delta-time clamping, and deterministic seeded spawns.
+- Connected the simulation to the GL thread and rendered the defender, asteroids, and projectiles in the OpenGL scene.
+- Added native Android HUD controls for starting, pausing/resuming, and restarting the encounter; HUD shows planet health, credits, active enemy count, and measured FPS.
+- Added standalone JVM combat checks and wired them into Gradle's `check` lifecycle without adding a test framework dependency.
+
+Acceptance still to verify:
+
+- Compile/build the Android app and execute `runCoreCombatChecks` / `check`.
+- Play the encounter on an Android device/emulator and verify timing, rendering, UI-thread/GL-thread handoff, and pause/resume behavior.
+
 ### Detailed implementation roadmap
 
 | Phase | Scope | Exit criteria |
@@ -44,19 +61,19 @@ Acceptance still to verify:
 
 ### Technical risks and open configuration
 
-- **Build environment:** No SDK/Gradle/adb was detected initially. Gradle provisioning was blocked, Android SDK/Maven hosts were unreachable, and the checked-in wrapper configuration still lacks its launcher scripts/JAR. Build reproducibility depends on completing that setup and making an Android SDK available in CI/developer environments.
+- **Build environment:** No SDK/Gradle/adb was detected initially. A later Gradle provisioning attempt was again blocked by the execution-approval gate; Android SDK/Maven hosts were unreachable, and the checked-in wrapper configuration still lacks its launcher scripts/JAR. Build reproducibility depends on completing that setup and making an Android SDK available in CI/developer environments.
 - **Runtime verification:** GLSL and Android lifecycle code cannot be confirmed by JVM compilation alone. Emulator/device coverage is not configured yet.
-- **Campaign scope:** The repository contains no campaign, combat, progression, or save implementation. Producing 500 genuinely playable levels is a major future content and validation task; no level count is claimed at this phase.
-- **Architecture growth:** The project is a blank slate. Phase 1 must not let rendering take ownership of gameplay state; establish world/session/system boundaries in Phase 2 before adding content.
+- **Campaign scope:** The repository contains no campaign, progression, or save implementation. Producing 500 genuinely playable levels is a major future content and validation task; no level count is claimed at this phase.
+- **Architecture growth:** The new combat session keeps rules independent of rendering. Preserve that boundary as deployment, broader content, persistence, and progression systems are added.
 - **Rendering/context loss:** GLES resources are context-bound and must be recreated on each surface creation. Validate shader failures and ensure no GL work leaks onto the UI thread.
 - **Touch and aspect ratio:** The renderer uses a portrait-oriented world projection. Test narrow, tall, cutout, and resized surfaces to keep touch coordinates aligned with world geometry.
 - **Performance:** Star count, overdraw, effects, and later entity/particle counts need profiling on lower/mid-range hardware; add quality controls only when measurements justify them.
 - **Platform policy/configuration:** Target SDK and minimum Android version are initially set conservatively in Gradle; review them against current Play requirements and actual device support before release.
-- **Quality gates:** No tests, CI workflow, emulator configuration, or debug metrics currently exist. Add focused tests/automation alongside their corresponding systems, not as unused scaffolding.
+- **Quality gates:** Standalone combat checks now run through `:app:runCoreCombatChecks` and are wired to `check`, but neither can execute until Gradle and the Android SDK are available. No CI workflow or emulator configuration exists yet.
 
 ## Validation record
 
 - Initial inventory: only `.gitignore` and `project.md` were tracked.
-- `git diff --check`: passed.
-- Gradle build: not run; provisioning the Gradle distribution was blocked by the execution-approval gate. No Gradle executable or Android SDK is installed.
+- Initial onboarding XML parsing and `git diff --check`: passed before Phase 2 changes.
+- Current Gradle build and combat checks: not run; provisioning the Gradle distribution was blocked by the execution-approval gate. No Gradle executable or Android SDK is installed.
 - Android runtime/emulator checks: not run; no `adb`, emulator, or Android SDK is available.

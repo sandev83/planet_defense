@@ -6,6 +6,8 @@ import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.util.Log
 import com.example.planetdefense.R
+import com.example.planetdefense.game.model.CombatHudSnapshot
+import com.example.planetdefense.game.model.GameSession
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -17,6 +19,7 @@ import kotlin.math.sin
 
 class GameRenderer(context: Context) : GLSurfaceView.Renderer {
     private val appContext = context.applicationContext
+    private val gameSession = GameSession()
     private val vertexShaderSource = appContext.resources.openRawResource(R.raw.scene_vertex)
         .bufferedReader().use { it.readText() }
     private val fragmentShaderSource = appContext.resources.openRawResource(R.raw.scene_fragment)
@@ -45,6 +48,12 @@ class GameRenderer(context: Context) : GLSurfaceView.Renderer {
     private var touchX = 0f
     private var touchY = 0f
     private var touchAge = TOUCH_DURATION_SECONDS
+    private var hudElapsedSeconds = 0f
+    private var fpsElapsedSeconds = 0f
+    private var framesSinceFpsUpdate = 0
+    private var framesPerSecond = 0f
+
+    var onHudChanged: ((CombatHudSnapshot) -> Unit)? = null
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         program = createProgram(vertexShaderSource, fragmentShaderSource)
@@ -83,6 +92,8 @@ class GameRenderer(context: Context) : GLSurfaceView.Renderer {
         lastFrameNanos = now
         elapsedSeconds += deltaSeconds
         touchAge = (touchAge + deltaSeconds).coerceAtMost(TOUCH_DURATION_SECONDS)
+        gameSession.update(deltaSeconds, aspect)
+        updatePerformanceMetrics(deltaSeconds)
 
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         GLES20.glUseProgram(program)
@@ -90,9 +101,17 @@ class GameRenderer(context: Context) : GLSurfaceView.Renderer {
         drawStars()
         drawOrbits()
         drawPlanet()
+        drawCombatEntities()
         drawOrbitingMarkers()
         drawTouchPulse()
+        publishHudIfNeeded(deltaSeconds)
     }
+
+    fun startWave() = gameSession.startWave()
+
+    fun togglePause() = gameSession.togglePause()
+
+    fun restart() = gameSession.restart()
 
     fun onTap(pixelX: Float, pixelY: Float, width: Int, height: Int) {
         if (width <= 0 || height <= 0) {
@@ -177,6 +196,36 @@ class GameRenderer(context: Context) : GLSurfaceView.Renderer {
         }
     }
 
+    private fun drawCombatEntities() {
+        val defenderX = gameSession.defenderX
+        val defenderY = gameSession.defenderY
+        drawCircle(defenderX, defenderY, 0.065f, 0.065f, 0.18f, 0.68f, 1f, 0.34f, EFFECT_GLOW)
+        drawCircle(defenderX, defenderY, 0.034f, 0.046f, 0.36f, 0.86f, 1f, 1f, EFFECT_SOLID)
+        drawCircle(defenderX - 0.035f, defenderY - 0.01f, 0.014f, 0.022f, 0.2f, 0.68f, 1f, 1f, EFFECT_SOLID)
+        drawCircle(defenderX + 0.035f, defenderY - 0.01f, 0.014f, 0.022f, 0.2f, 0.68f, 1f, 1f, EFFECT_SOLID)
+
+        gameSession.enemies.forEach { enemy ->
+            val radius = enemy.definition.collisionRadius
+            drawCircle(enemy.x, enemy.y, radius, radius, 0.7f, 0.47f, 0.31f, 1f, EFFECT_SOLID)
+            drawCircle(
+                enemy.x - radius * 0.25f,
+                enemy.y + radius * 0.2f,
+                radius * 0.22f,
+                radius * 0.22f,
+                0.36f,
+                0.28f,
+                0.24f,
+                0.85f,
+                EFFECT_SOLID,
+            )
+        }
+
+        gameSession.projectiles.forEach { projectile ->
+            drawCircle(projectile.x, projectile.y, 0.012f, 0.012f, 1f, 0.81f, 0.38f, 1f, EFFECT_GLOW)
+            drawCircle(projectile.x, projectile.y, 0.006f, 0.006f, 1f, 0.95f, 0.72f, 1f, EFFECT_SOLID)
+        }
+    }
+
     private fun drawTouchPulse() {
         if (touchAge >= TOUCH_DURATION_SECONDS) {
             return
@@ -236,6 +285,26 @@ class GameRenderer(context: Context) : GLSurfaceView.Renderer {
         }
         starBuffer = createFloatBuffer(data)
         starCount = starCountForSurface
+    }
+
+    private fun updatePerformanceMetrics(deltaSeconds: Float) {
+        if (deltaSeconds > 0f) {
+            fpsElapsedSeconds += deltaSeconds
+            framesSinceFpsUpdate++
+            if (fpsElapsedSeconds >= FPS_SAMPLE_SECONDS) {
+                framesPerSecond = framesSinceFpsUpdate / fpsElapsedSeconds
+                fpsElapsedSeconds = 0f
+                framesSinceFpsUpdate = 0
+            }
+        }
+    }
+
+    private fun publishHudIfNeeded(deltaSeconds: Float) {
+        hudElapsedSeconds += deltaSeconds
+        if (hudElapsedSeconds >= HUD_UPDATE_INTERVAL_SECONDS) {
+            hudElapsedSeconds %= HUD_UPDATE_INTERVAL_SECONDS
+            onHudChanged?.invoke(gameSession.snapshot(framesPerSecond))
+        }
     }
 
     private fun createProgram(vertexSource: String, fragmentSource: String): Int {
@@ -329,6 +398,8 @@ class GameRenderer(context: Context) : GLSurfaceView.Renderer {
         private const val CIRCLE_VERTEX_COUNT = CIRCLE_SEGMENTS + 2
         private const val RING_SEGMENTS = 128
         private const val ORBITER_COUNT = 4
+        private const val FPS_SAMPLE_SECONDS = 1f
+        private const val HUD_UPDATE_INTERVAL_SECONDS = 0.2f
         private const val TWO_PI = (Math.PI * 2.0).toFloat()
         private const val EFFECT_SOLID = 0
         private const val EFFECT_STAR = 1
